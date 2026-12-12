@@ -4,9 +4,11 @@ import { db, newRec, patch, softDelete } from '../db'
 import { useAutosave } from '../autosave'
 import FeelingsWheel from '../components/FeelingsWheel'
 import FeelingChips from '../components/FeelingChips'
+import { ScaleRow, ShareBlock, ShareLine } from '../components/ShareFields'
 
 /** what an entry looks like on disk — autosave compares these */
-const sig = (words: string[], text: string) => `${words.join('\u0000')}\u0001${text}`
+const sig = (words: string[], text: string, mood?: number, energy?: number, share = '') =>
+  [words.join('\u0000'), text, mood ?? '', energy ?? '', share].join('\u0001')
 
 export default function JournalEntry() {
   const { id } = useParams()
@@ -16,18 +18,23 @@ export default function JournalEntry() {
   const [entryId, setEntryId] = useState<string | null>(isNew ? null : (id ?? null))
   const [words, setWords] = useState<string[]>([])
   const [text, setText] = useState('')
+  const [mood, setMood] = useState<number>()
+  const [energy, setEnergy] = useState<number>()
+  const [share, setShare] = useState('')
   const [at, setAt] = useState(Date.now())
   const [loaded, setLoaded] = useState(isNew)
   const [savedFlash, setSavedFlash] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
+  const empty = words.length === 0 && !text.trim() && !mood && !energy && !share.trim()
+
   // Written as you pick feelings and as you type — the wheel selection is work
   // too, and losing a paragraph to a backgrounded tab was the old failure.
   const { state: autoState, markSaved } = useAutosave({
     ready: loaded,
-    signature: sig(words, text),
+    signature: sig(words, text, mood, energy, share),
     // an untouched new entry stays out of the journal list
-    skip: !entryId && words.length === 0 && !text.trim(),
+    skip: !entryId && empty,
     save,
   })
 
@@ -37,8 +44,11 @@ export default function JournalEntry() {
       if (e) {
         setWords(e.words)
         setText(e.text)
+        setMood(e.mood)
+        setEnergy(e.energy)
+        setShare(e.shareWithClaude ?? '')
         setAt(e.at)
-        markSaved(sig(e.words, e.text))
+        markSaved(sig(e.words, e.text, e.mood, e.energy, e.shareWithClaude))
       }
       setLoaded(true)
     })
@@ -49,10 +59,11 @@ export default function JournalEntry() {
   }
 
   async function save() {
+    const fields = { words, text, mood, energy, shareWithClaude: share.trim() || undefined }
     if (entryId) {
-      await patch(db.journal, entryId, { words, text })
+      await patch(db.journal, entryId, fields)
     } else {
-      const rec = { ...newRec(), at, words, text }
+      const rec = { ...newRec(), at, ...fields }
       await db.journal.add(rec)
       setEntryId(rec.id)
     }
@@ -88,12 +99,22 @@ export default function JournalEntry() {
           onChange={(e) => setText(e.target.value)}
           rows={6}
         />
+        <ShareBlock>
+          <ScaleRow label="mood" low="low" high="good" value={mood} onChange={setMood} />
+          <ScaleRow label="energy" low="drained" high="full" value={energy} onChange={setEnergy} />
+          <ShareLine
+            label="For Claude (optional)"
+            helper="Only this line is shared. Your entry stays private."
+            value={share}
+            onChange={setShare}
+          />
+        </ShareBlock>
         <div className="row-between" style={{ marginTop: 10 }}>
           <span className="row">
             <button
               className="btn-primary"
               onClick={saveAndFlash}
-              disabled={words.length === 0 && !text.trim()}
+              disabled={empty}
             >
               {savedFlash ? 'saved ✓' : 'save'}
             </button>

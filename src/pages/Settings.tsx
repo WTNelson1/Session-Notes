@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { db, TABLES, alive, ensureTrack, patch, renameTrack, setDefaultTrack, softDelete } from '../db'
 import { useTracks, type TrackUsage } from '../tracks'
-import { getSetting, setSetting, type SettingKey } from '../settings'
+import { getSetting, setSetting, syncConfigured, type SettingKey } from '../settings'
 import { localSnapshot, importData, syncNow } from '../sync'
 import { summarizeSession, textHash } from '../ai'
+import { disableShare, enableShare, pushShare, shareOn } from '../share'
 
 function SettingInput({
   settingKey,
@@ -239,6 +240,105 @@ function TrackRoster() {
   )
 }
 
+/** Claude's connector: off until its address and send token are pasted, and turning it off
+ * wipes the connector's copy. */
+function ClaudeShare() {
+  const [on, setOn] = useState(shareOn())
+  const [url, setUrl] = useState('')
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(getSetting('shareError'))
+  const [confirming, setConfirming] = useState(false)
+  const last = getSetting('shareLastAt')
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+      setError(getSetting('shareError'))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'that did not work')
+    }
+    setOn(shareOn())
+    setConfirming(false)
+    setBusy(false)
+    // settings changes don't trigger auto-sync; carry on/off to other devices
+    if (syncConfigured()) void syncNow().catch(() => {})
+  }
+
+  return (
+    <>
+      {on ? (
+        <>
+          <p className="muted small">
+            on · sharing from {getSetting('shareFrom')} onward ·{' '}
+            {last ? `last sent ${new Date(Number(last)).toLocaleString()}` : 'nothing sent yet'}
+          </p>
+          <div className="row">
+            <button className="btn-small" disabled={busy} onClick={() => run(pushShare)}>
+              {busy ? '…' : 'send now'}
+            </button>
+            {confirming ? (
+              <>
+                <button className="btn-danger btn-small" disabled={busy} onClick={() => run(disableShare)}>
+                  sure? this wipes the shared copy
+                </button>
+                <button className="btn-small btn-ghost" onClick={() => setConfirming(false)}>
+                  ×
+                </button>
+              </>
+            ) : (
+              <button className="btn-small btn-ghost danger-hover" onClick={() => setConfirming(true)}>
+                stop sharing
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(async () => {
+              await enableShare(url, token)
+              setToken('')
+            })
+          }}
+        >
+          <input
+            type="url"
+            autoComplete="off"
+            aria-label="connector address"
+            placeholder="connector address (https://….workers.dev)"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          <input
+            type="password"
+            autoComplete="off"
+            aria-label="send token"
+            placeholder="send token (ANCHOR_PUSH_TOKEN)"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+          />
+          <button type="submit" className="btn-small" disabled={busy || !url.trim() || !token.trim()}>
+            {busy ? '…' : 'turn on'}
+          </button>
+        </form>
+      )}
+      {error && <p className="error-text small">{error}</p>}
+      <p className="muted small">
+        while this is on, anchor sends these to your claude connector after each change: which days
+        you journaled (quick check-ins count), mood and energy, session dates, whether notes are
+        complete, and the lines you write under “for claude”. turning it on includes the last 14
+        days. they are stored on cloudflare without end-to-end encryption. your entries, feeling
+        words, notes, key takeaways and tracks are never sent.
+      </p>
+    </>
+  )
+}
+
 export default function Settings() {
   const [syncMsg, setSyncMsg] = useState('')
   const [copied, setCopied] = useState(false)
@@ -385,6 +485,11 @@ export default function Settings() {
       </div>
 
       <div className="card">
+        <h2>share with claude</h2>
+        <ClaudeShare />
+      </div>
+
+      <div className="card">
         <h2>feelings check-in shortcut</h2>
         <p className="muted small">
           this link opens straight to the feelings wheel:
@@ -432,7 +537,8 @@ export default function Settings() {
         </div>
         <p className="muted small">
           Everything lives in this browser's local storage. Data leaves the device only via
-          encrypted sync (to your private gist) or when you run an AI analysis.
+          encrypted sync (to your private gist), when you run an AI analysis, or through “share
+          with claude” above if you turn it on.
         </p>
         <button className="btn-danger btn-small" onClick={eraseLocal}>
           Erase all local data

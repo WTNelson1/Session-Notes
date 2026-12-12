@@ -5,6 +5,7 @@
 import { db, TABLES, type BaseRec, type TableName } from './db'
 import { encryptJSON, decryptJSON } from './crypto'
 import { getSetting, setSetting, syncConfigured } from './settings'
+import { pushShare, shareOn } from './share'
 
 const FILE_NAME = 'anchor-data.enc.json'
 const API = 'https://api.github.com'
@@ -17,6 +18,9 @@ interface SyncedSettings {
   updatedAt: number
   /** aboutMe's own LWW stamp; absent in pre-split blobs */
   aboutMeUpdatedAt?: number
+  /** Claude sharing, on or off, as one unit with its own stamp; absent in
+   * blobs from before it existed */
+  share?: { url: string; token: string; from: string; updatedAt: number }
 }
 
 /** aboutMe's stamp on this device. Pre-split devices stamped both fields with
@@ -51,6 +55,12 @@ export async function localSnapshot(includeSettings = false): Promise<Snapshot> 
       aboutMe: getSetting('aboutMe'),
       updatedAt: Number(getSetting('apiKeyUpdatedAt') || 0),
       aboutMeUpdatedAt: localAboutMeStamp(),
+      share: {
+        url: getSetting('shareUrl'),
+        token: getSetting('shareToken'),
+        from: getSetting('shareFrom'),
+        updatedAt: Number(getSetting('shareUpdatedAt') || 0),
+      },
     }
   }
   return out
@@ -81,6 +91,7 @@ export function mergeSnapshots(a: Snapshot, b: Snapshot): Snapshot {
       updatedAt: key.updatedAt,
       aboutMe: about.aboutMe,
       aboutMeUpdatedAt: aboutStampOf(about),
+      share: (sb.share?.updatedAt ?? 0) > (sa.share?.updatedAt ?? 0) ? sb.share : sa.share,
     }
   }
   return out
@@ -97,6 +108,12 @@ function applySyncedSettings(s?: SyncedSettings) {
   if (aboutStampOf(s) > localAboutMeStamp()) {
     setSetting('aboutMe', s.aboutMe ?? '')
     setSetting('aboutMeUpdatedAt', String(aboutStampOf(s)))
+  }
+  if (s.share && s.share.updatedAt > Number(getSetting('shareUpdatedAt') || 0)) {
+    setSetting('shareUrl', s.share.url)
+    setSetting('shareToken', s.share.token)
+    setSetting('shareFrom', s.share.from)
+    setSetting('shareUpdatedAt', String(s.share.updatedAt))
   }
 }
 
@@ -156,12 +173,16 @@ async function createGist(token: string, content: string): Promise<string> {
 let syncTimer: ReturnType<typeof setTimeout> | undefined
 let suppress = false
 
+/** syncNow sends Claude's share itself, after merging; without sync set up
+ * this device is the whole picture and sends on its own. */
+const syncOrShare = () => (syncConfigured() ? syncNow() : pushShare())
+
 export function scheduleAutoSync(onDone?: () => void) {
-  if (suppress || !syncConfigured()) return
+  if (suppress || (!syncConfigured() && !shareOn())) return
   clearTimeout(syncTimer)
   syncTimer = setTimeout(() => {
     syncTimer = undefined
-    syncNow()
+    syncOrShare()
       .then(() => onDone?.())
       .catch(() => {}) // offline or transient — next change or app-open retries
   }, 4000)
@@ -188,7 +209,7 @@ export function initAutoSync(onDone?: () => void) {
     if (document.visibilityState === 'hidden' && syncTimer !== undefined) {
       clearTimeout(syncTimer)
       syncTimer = undefined
-      syncNow()
+      syncOrShare()
         .then(() => onDone?.())
         .catch(() => {})
     }
@@ -203,6 +224,15 @@ export async function importData(snap: Snapshot) {
 
 /** Full sync cycle. Returns a short human-readable status. */
 export async function syncNow(): Promise<string> {
+  await mergeWithGist()
+  // Only ever after a merge: a device that hasn't caught up would otherwise
+  // replace the connector's copy with an older one. Outside the merge so edits
+  // made while it sends still schedule their own sync.
+  await pushShare()
+  return 'synced'
+}
+
+async function mergeWithGist() {
   const token = getSetting('ghToken')
   const passphrase = getSetting('passphrase')
   if (!token || !passphrase) {
@@ -229,7 +259,6 @@ export async function syncNow(): Promise<string> {
     }
 
     setSetting('lastSyncAt', String(Date.now()))
-    return 'synced'
   } finally {
     suppress = false
   }

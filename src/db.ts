@@ -46,6 +46,10 @@ export interface Session extends BaseRec {
   track?: string
   notes: string
   takeaways: string
+  /** a line written for Claude's connector — leaves the device readable when
+   * sharing is on (see shareProjection.ts). Never derived from the note. */
+  shareWithClaude?: string
+  notesComplete?: boolean
   /** ✦ 1-2 sentence AI summary shown as the list preview */
   summary?: string
   /** hash of the text the summary was generated from, to skip regeneration */
@@ -78,6 +82,11 @@ export interface JournalEntry extends BaseRec {
   at: number
   words: string[] // selected feelings-wheel words
   text: string
+  // These three leave the device readable when sharing is on; nothing else on
+  // an entry does (see shareProjection.ts).
+  mood?: number // 1..5
+  energy?: number // 1..5
+  shareWithClaude?: string
 }
 
 export interface Insight extends BaseRec {

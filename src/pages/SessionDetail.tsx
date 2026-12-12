@@ -12,12 +12,19 @@ import { getSetting } from '../settings'
 import { useAutosave } from '../autosave'
 import Markdown from '../components/Markdown'
 import TrackSelect from '../components/TrackSelect'
+import { ShareBlock, ShareLine } from '../components/ShareFields'
 import { useTracks } from '../tracks'
 import { byRank } from '../order'
 
 /** what a note looks like on disk — autosave compares these, not object identity */
-const sig = (date: string, notes: string, takeaways: string, track: string) =>
-  `${date}\u0000${notes}\u0000${takeaways}\u0000${track}`
+const sig = (
+  date: string,
+  notes: string,
+  takeaways: string,
+  track: string,
+  share = '',
+  complete = false,
+) => [date, notes, takeaways, track, share, complete].join('\u0000')
 
 export default function SessionDetail() {
   const { id } = useParams()
@@ -33,6 +40,8 @@ export default function SessionDetail() {
   const track = pickedTrack ?? tracks.defaultTrack
   const [outline, setOutline] = useState<OutlineLine[]>(() => parseOutline(''))
   const [takeaways, setTakeaways] = useState('')
+  const [share, setShare] = useState('')
+  const [complete, setComplete] = useState(false)
   const [practiceText, setPracticeText] = useState('')
   const [loaded, setLoaded] = useState(isNew)
   const [savedFlash, setSavedFlash] = useState(false)
@@ -51,11 +60,22 @@ export default function SessionDetail() {
         setTrack(trackOf(s))
         setOutline(parseOutline(s.notes))
         setTakeaways(s.takeaways)
+        setShare(s.shareWithClaude ?? '')
+        setComplete(!!s.notesComplete)
         setSummary(s.summary ?? '')
         setReview(s.review ?? '')
         // what is already on disk, round-tripped the way autosave will write it,
         // so merely opening a note never schedules a pointless rewrite
-        markSaved(sig(s.date, serializeOutline(parseOutline(s.notes)), s.takeaways, trackOf(s)))
+        markSaved(
+          sig(
+            s.date,
+            serializeOutline(parseOutline(s.notes)),
+            s.takeaways,
+            trackOf(s),
+            s.shareWithClaude,
+            s.notesComplete,
+          ),
+        )
         // reviews auto-run for substantial notes and cache by content hash
         void maybeReview(s.id)
       }
@@ -82,11 +102,19 @@ export default function SessionDetail() {
 
   async function save(): Promise<string> {
     const notes = serializeOutline(outline)
+    const fields = {
+      date,
+      track,
+      notes,
+      takeaways,
+      shareWithClaude: share.trim() || undefined,
+      notesComplete: complete,
+    }
     if (sessionId) {
-      await patch(db.sessions, sessionId, { date, track, notes, takeaways })
+      await patch(db.sessions, sessionId, fields)
       return sessionId
     }
-    const rec = { ...newRec(), date, track, notes, takeaways }
+    const rec = { ...newRec(), ...fields }
     await db.sessions.add(rec)
     setSessionId(rec.id)
     return rec.id
@@ -106,9 +134,9 @@ export default function SessionDetail() {
   const notes = serializeOutline(outline)
   const { state: autoState, markSaved } = useAutosave({
     ready: loaded,
-    signature: sig(date, notes, takeaways, track),
+    signature: sig(date, notes, takeaways, track, share, complete),
     // opening the page must not conjure an empty session into the list
-    skip: !sessionId && !notes.trim() && !takeaways.trim(),
+    skip: !sessionId && !notes.trim() && !takeaways.trim() && !share.trim() && !complete,
     save,
   })
 
@@ -224,6 +252,22 @@ export default function SessionDetail() {
             rows={3}
           />
         </label>
+        <ShareBlock>
+          <label className="check-item">
+            <input
+              type="checkbox"
+              checked={complete}
+              onChange={(e) => setComplete(e.target.checked)}
+            />
+            <span className="text">notes complete</span>
+          </label>
+          <ShareLine
+            label="Takeaways to work on (for Claude, optional)"
+            helper="Only this line is shared. Your notes and key takeaways stay private."
+            value={share}
+            onChange={setShare}
+          />
+        </ShareBlock>
         <div className="row-between">
           <span className="row">
             <button className="btn-primary" onClick={saveAndFlash}>

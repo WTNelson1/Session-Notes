@@ -31,6 +31,13 @@ export default function Journal() {
         <Link key={e.id} to={`/journal/${e.id}`} className="card session-item">
           <strong>{stamp(e.at)}</strong>
           <FeelingChips words={e.words} />
+          {(e.mood || e.energy) && (
+            <p className="muted small" style={{ margin: '6px 0 0' }}>
+              {[e.mood && `mood ${e.mood}/5`, e.energy && `energy ${e.energy}/5`]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
           {e.text && (
             <p className="preview" style={{ margin: '6px 0 0' }}>
               {e.text}

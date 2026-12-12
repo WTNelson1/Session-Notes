@@ -2,10 +2,11 @@
 
 A local-first PWA for therapy: session prep you check off, session notes, between-session practices, one-tap mood check-ins, and Claude-powered insights over your own journal.
 
-**Privacy model:** everything lives in your browser's IndexedDB. Data leaves the device only two ways, both explicit:
+**Privacy model:** everything lives in your browser's IndexedDB. Data leaves the device only three ways:
 
 - **Sync** — an AES-256-GCM-encrypted snapshot (key derived from your passphrase, never uploaded) is stored in a private GitHub gist so your devices stay in sync.
 - **AI insights** — when *you* run an analysis, the selected notes are sent to Anthropic's Claude API using your own API key.
+- **Share with Claude** (off by default) — a small [connector](connector/README.md) lets Claude see which days you journaled, mood/energy scores, session dates, whether notes are complete, and lines you write for it. While on, those fields are sent automatically after each change and are stored readable, not end-to-end encrypted. Entry text, feeling words, notes, takeaways and tracks are never sent.
 
 ## Run locally
 

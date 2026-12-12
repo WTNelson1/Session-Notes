@@ -27,6 +27,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Privacy tests (what the Claude connector can see)
+        run: npm ci && npm run typecheck && npm test
+        working-directory: connector
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/

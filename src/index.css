@@ -385,6 +385,38 @@ details.help p, details.help ol {
   .btn-cta { max-width: 260px; }
 }
 
+/* ---------- shared with claude ---------- */
+/* The dashed edge marks the one part of a page that leaves the device
+   readable. Keep it for that and nothing else. */
+.share-block {
+  border: 1px dashed var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin: 14px 0;
+}
+.share-block .check-item { border: none; }
+.share-tag {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.scale-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.scale-label {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  width: 52px;
+}
+
 /* ---------- brain dump ---------- */
 /* Folded away until asked for: Prep's job is the queue, and an always-open
    textarea would put a blank page between you and it. */

@@ -9,6 +9,12 @@ export type SettingKey =
   | 'gistId'
   | 'passphrase'
   | 'lastSyncAt'
+  | 'shareUrl' // Claude's connector; this and the next two unset = sharing off
+  | 'shareToken' // its send-only token
+  | 'shareFrom' // YYYY-MM-DD, first day that may be shared
+  | 'shareUpdatedAt' // LWW stamp for the three above
+  | 'shareLastAt'
+  | 'shareError'
 
 export function getSetting(key: SettingKey): string {
   return localStorage.getItem(PREFIX + key) ?? ''
