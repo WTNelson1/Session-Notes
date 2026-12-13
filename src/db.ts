@@ -236,6 +236,34 @@ export async function backfillTracks() {
   }
 }
 
+/** When "notes complete" was bulk-ticked for everything written before it. */
+const NOTES_DONE_CUTOFF = Date.UTC(2026, 11, 13, 2, 14)
+
+/**
+ * The "notes complete" box arrived long after most notes did, so they all read
+ * as unfinished. Tick it once for sessions that have something written and were
+ * last touched before the cutoff; later sessions stay a manual choice.
+ *
+ * `updatedAt` moves by 1ms, not to now: merge is whole-record last-write-wins,
+ * so a device holding a stale copy must not outrank a real edit made elsewhere.
+ * Unticking stamps the present, which is past the cutoff, so it sticks.
+ */
+export async function markOldNotesDone() {
+  await db.sessions
+    .filter(
+      (s) =>
+        !s.deleted &&
+        !s.notesComplete &&
+        s.createdAt < NOTES_DONE_CUTOFF &&
+        s.updatedAt < NOTES_DONE_CUTOFF &&
+        /[\p{L}\p{N}]/u.test(`${s.notes} ${s.takeaways}`),
+    )
+    .modify((s) => {
+      s.notesComplete = true
+      s.updatedAt += 1
+    })
+}
+
 /**
  * A prep topic still in play — neither covered nor let go. `letGoAt` was added
  * after most of these lists were written, and only Prep learned about it, so
