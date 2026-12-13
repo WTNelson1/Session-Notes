@@ -307,7 +307,10 @@ function ClaudeShare() {
           }}
         >
           <input
-            type="url"
+            type="text"
+            inputMode="url"
+            autoCapitalize="off"
+            spellCheck={false}
             autoComplete="off"
             aria-label="connector address"
             placeholder="connector address (https://….workers.dev)"
