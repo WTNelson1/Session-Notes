@@ -297,6 +297,20 @@ html {
   letter-spacing: 0.1em;
   color: var(--text-dim);
 }
+/* shows the note's "notes complete" box; ticking happens inside the note */
+.done-box {
+  float: right;
+  width: 15px;
+  height: 15px;
+  margin-left: 10px;
+  border: 1px solid var(--text-mute);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
+.done-box.on { color: var(--accent); border-color: var(--accent); }
 .session-item .preview {
   color: var(--text-mute);
   font-size: 13px;

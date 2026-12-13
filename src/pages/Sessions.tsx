@@ -61,6 +61,14 @@ export default function Sessions() {
 
       {sessions?.map((s) => (
         <Link key={s.id} to={`/sessions/${s.id}`} className="card session-item">
+          <span
+            className={`done-box ${s.notesComplete ? 'on' : ''}`}
+            role="img"
+            aria-label={s.notesComplete ? 'notes complete' : 'notes not complete'}
+            title={s.notesComplete ? 'notes complete' : 'notes not complete'}
+          >
+            {s.notesComplete ? '✓' : ''}
+          </span>
           <strong>
             {new Date(s.date + 'T12:00:00').toLocaleDateString(undefined, {
               weekday: 'short',
