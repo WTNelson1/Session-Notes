@@ -20,5 +20,5 @@ migrations_dir = "migrations"
 ALLOWED_ORIGINS = "https://wtnelson1.github.io"
 
 # Secrets (wrangler secret put …) — 32+ chars, and different from each other:
-#   ANCHOR_MCP_TOKEN    Claude reads with this; it cannot write
-#   ANCHOR_PUSH_TOKEN   Anchor sends with this; it cannot read
+#   ANCHOR_MCP_TOKEN    Claude reads with this, and can add a session date
+#   ANCHOR_PUSH_TOKEN   Anchor sends with this, and collects those dates

@@ -14,6 +14,7 @@ import JournalEntry from './pages/JournalEntry'
 import OneSheet from './pages/OneSheet'
 import { initAutoSync, syncNow } from './sync'
 import { syncConfigured } from './settings'
+import { shareNow } from './share'
 
 type SyncState = 'idle' | 'syncing' | 'ok' | 'error'
 
@@ -27,6 +28,7 @@ function useSync() {
 
   const run = useCallback(async (silent = false) => {
     if (!syncConfigured()) {
+      void shareNow() // sharing works without sync; does nothing while off
       if (!silent) setError('set up sync in settings first.')
       return
     }

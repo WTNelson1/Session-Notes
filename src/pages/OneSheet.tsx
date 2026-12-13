@@ -3,6 +3,7 @@ import { db, alive, patch, stillOpen, todayStr, trackOf, DEFAULT_TRACK, type Pre
 import { useDraft } from '../autosave'
 import { useTracks } from '../tracks'
 import { byRank, nudge } from '../order'
+import { isBlank } from '../inbox'
 
 // The sheet you hand her at the start of a session, in her reading order:
 // last time → new since → carried over → the week in feelings → practices.
@@ -93,7 +94,10 @@ export default function OneSheet() {
   // before tonight's journaling). Written later — a note typed up days after —
   // createdAt says nothing about when the session was, so the cut falls back to
   // the start of the session's own date and that day's entries stay in.
-  const last = sessions.filter((x) => trackOf(x) === track)[0]
+  // A blank note dated today is the session you're about to walk into (the
+  // calendar can make it early), not the last one.
+  const today = todayStr()
+  const last = sessions.filter((x) => trackOf(x) === track && !(x.date === today && isBlank(x)))[0]
   const boundary = last ? sessionCut(last.date, last.createdAt) : Date.now() - 7 * DAY
   const boundaryDate = todayStr(new Date(boundary))
   const journal = journalAll.filter((j) => j.at >= boundary).sort((a, b) => a.at - b.at)

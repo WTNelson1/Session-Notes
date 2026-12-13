@@ -6,7 +6,7 @@ A local-first PWA for therapy: session prep you check off, session notes, betwee
 
 - **Sync** — an AES-256-GCM-encrypted snapshot (key derived from your passphrase, never uploaded) is stored in a private GitHub gist so your devices stay in sync.
 - **AI insights** — when *you* run an analysis, the selected notes are sent to Anthropic's Claude API using your own API key.
-- **Share with Claude** (off by default) — a small [connector](connector/README.md) lets Claude see which days you journaled, mood/energy scores, session dates, whether notes are complete, and lines you write for it. While on, those fields are sent automatically after each change and are stored readable, not end-to-end encrypted. Entry text, feeling words, notes, takeaways and tracks are never sent.
+- **Share with Claude** (off by default) — a small [connector](connector/README.md) lets Claude see which days you journaled, mood/energy scores, session dates, whether notes are complete, and lines you write for it. While on, those fields are sent automatically after each change and are stored readable, not end-to-end encrypted. Entry text, feeling words, notes, takeaways and tracks are never sent. Claude can also add a therapy session's date from your calendar, which Anchor turns into a blank note.
 
 ## Run locally
 

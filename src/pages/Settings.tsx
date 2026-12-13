@@ -4,7 +4,7 @@ import { useTracks, type TrackUsage } from '../tracks'
 import { getSetting, setSetting, syncConfigured, type SettingKey } from '../settings'
 import { localSnapshot, importData, syncNow } from '../sync'
 import { summarizeSession, textHash } from '../ai'
-import { disableShare, enableShare, pushShare, shareOn } from '../share'
+import { disableShare, enableShare, shareNow, shareOn } from '../share'
 
 function SettingInput({
   settingKey,
@@ -276,7 +276,7 @@ function ClaudeShare() {
             {last ? `last sent ${new Date(Number(last)).toLocaleString()}` : 'nothing sent yet'}
           </p>
           <div className="row">
-            <button className="btn-small" disabled={busy} onClick={() => run(pushShare)}>
+            <button className="btn-small" disabled={busy} onClick={() => run(shareNow)}>
               {busy ? '…' : 'send now'}
             </button>
             {confirming ? (
@@ -336,7 +336,8 @@ function ClaudeShare() {
         you journaled (quick check-ins count), mood and energy, session dates, whether notes are
         complete, and the lines you write under “for claude”. turning it on includes the last 14
         days. they are stored on cloudflare without end-to-end encryption. your entries, feeling
-        words, notes, key takeaways and tracks are never sent.
+        words, notes, key takeaways and tracks are never sent. claude can also add a therapy
+        session’s date and a short label from your calendar; anchor turns it into a blank note.
       </p>
     </>
   )

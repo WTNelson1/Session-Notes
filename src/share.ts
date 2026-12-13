@@ -3,6 +3,7 @@
 // only the latest push, so clearing a line or deleting an entry clears it there.
 
 import { db } from './db'
+import { fileSessions, setUnsure, type CalendarSession } from './inbox'
 import { getSetting, setSetting } from './settings'
 import { buildShare } from './shareProjection'
 
@@ -76,9 +77,38 @@ export async function disableShare() {
   setSetting('shareUpdatedAt', String(Date.now()))
 }
 
-/** Never throws: the outcome lands in settings for the Settings page to show. */
-export async function pushShare() {
+/** A full exchange: collect sessions Claude found on the calendar, send the
+ * shareable fields, then clear what was collected. Clearing comes last so a
+ * session is never in neither place. Never throws. */
+export async function shareNow() {
   if (!shareOn()) return
+  let filed: CalendarSession[] = []
+  try {
+    const res = await call('GET', `${getSetting('shareUrl')}/share/inbox`, getSetting('shareToken'))
+    const { sessions } = (await res.json()) as { sessions: CalendarSession[] }
+    const result = await fileSessions(sessions)
+    filed = result.filed
+    setUnsure(result.unsure)
+  } catch {
+    // offline, or sharing was turned off elsewhere — the send below says so
+  }
+  if ((await pushShare()) && filed.length) await clearSessions(filed)
+}
+
+/** If this fails they simply arrive again, and are recognised. */
+export async function clearSessions(list: CalendarSession[]) {
+  try {
+    await call('DELETE', `${getSetting('shareUrl')}/share/inbox`, getSetting('shareToken'), {
+      sessions: list.map((c) => ({ session_date: c.session_date, label: c.label })),
+    })
+  } catch {
+    // next time
+  }
+}
+
+/** Never throws: the outcome lands in settings for the Settings page to show. */
+export async function pushShare(): Promise<boolean> {
+  if (!shareOn()) return false
   try {
     const [journal, sessions] = await Promise.all([db.journal.toArray(), db.sessions.toArray()])
     await call(
@@ -89,7 +119,9 @@ export async function pushShare() {
     )
     setSetting('shareLastAt', String(Date.now()))
     setSetting('shareError', '')
+    return true
   } catch (e) {
     setSetting('shareError', e instanceof Error ? e.message : 'sending failed')
+    return false
   }
 }

@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, alive, newRec, softDelete, todayStr, stillOpen, trackOf } from '../db'
 import FeelingChips from '../components/FeelingChips'
 import FeelingsWheel from '../components/FeelingsWheel'
+import CalendarAsk from '../components/CalendarAsk'
 import TrackSelect from '../components/TrackSelect'
 import { useTracks } from '../tracks'
 
@@ -85,6 +86,8 @@ export default function Today() {
       <p className="muted" style={{ marginTop: 0, textTransform: 'lowercase' }}>
         {dateLabel}
       </p>
+
+      <CalendarAsk />
 
       <div className="card">
         <div className="row-between">
@@ -200,7 +203,7 @@ export default function Today() {
             >
               {lastSession.summary
                 ? `✦ ${lastSession.summary}`
-                : lastSession.notes.replace(/^\s*-\s?/gm, '') || 'no notes'}
+                : lastSession.notes.replace(/^\s*-\s?/gm, '') || 'no notes yet'}
             </p>
           </Link>
         </div>

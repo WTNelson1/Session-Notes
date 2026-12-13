@@ -56,6 +56,7 @@ export async function wipe(db: D1Like) {
   await db.batch([
     db.prepare('DELETE FROM journal_days'),
     db.prepare('DELETE FROM therapy_sessions'),
+    db.prepare('DELETE FROM session_inbox'),
     db.prepare('DELETE FROM share_state'),
   ])
 }

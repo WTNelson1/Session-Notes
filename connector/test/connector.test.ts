@@ -114,8 +114,8 @@ describe('privacy', () => {
     await seed(journal, sessions)
     const { raw: list } = await rpc('tools/list', {})
     const names = JSON.parse(list).result.tools.map((t: { name: string }) => t.name)
-    expect(names.sort()).toEqual(['get_journal_status', 'get_streak', 'get_therapy_status'])
-    const all = await Promise.all(names.map((t: string) => tool(t)))
+    expect(names.sort()).toEqual(['add_therapy_session', 'get_journal_status', 'get_streak', 'get_therapy_status'])
+    const all = await Promise.all(names.map((t: string) => tool(t, t === 'add_therapy_session' ? { session_date: TODAY, label: 'alex' } : {})))
     for (const r of all) {
       expect(r.error).toBe(false)
       expect(r.raw).not.toContain(LEAK)
@@ -125,7 +125,8 @@ describe('privacy', () => {
     expect(Object.keys(j)).toEqual(['last_updated', 'sharing_since', 'days'])
     for (const d of j.days) expect(Object.keys(d)).toEqual(['date', 'has_entry', 'mood', 'energy', 'share_with_claude'])
     const t = (await tool('get_therapy_status')).data
-    expect(Object.keys(t)).toEqual(['last_updated', 'sharing_since', 'sessions'])
+    expect(Object.keys(t)).toEqual(['last_updated', 'sharing_since', 'sessions', 'waiting_for_anchor'])
+    expect(t.waiting_for_anchor).toEqual([{ session_date: TODAY, label: 'alex' }])
     for (const s of t.sessions) expect(Object.keys(s)).toEqual(['session_date', 'notes_complete', 'share_with_claude'])
     expect(Object.keys((await tool('get_streak')).data)).toEqual([
       'last_updated', 'sharing_since', 'current_streak_days', 'last_entry_date', 'days_since_last_entry',
@@ -161,6 +162,7 @@ describe('privacy', () => {
       .map((r) => r.c)
     expect(cols).toEqual([
       'journal_days.date', 'journal_days.energy', 'journal_days.mood', 'journal_days.share_with_claude',
+      'session_inbox.added_at', 'session_inbox.label', 'session_inbox.session_date',
       'share_state.id', 'share_state.last_updated', 'share_state.shared_from',
       'therapy_sessions.id', 'therapy_sessions.notes_complete', 'therapy_sessions.session_date', 'therapy_sessions.share_with_claude',
     ])
@@ -232,6 +234,54 @@ it('reports therapy sessions since a date', async () => {
   expect((await tool('get_therapy_status', { since_date: '2026-12-05' })).data.sessions).toHaveLength(1)
 })
 
+describe('sessions from the calendar', () => {
+  const add = (session_date: string, label: string) => tool('add_therapy_session', { session_date, label })
+  const inbox = async () => (await (await share('GET', '/share/inbox')).json()).sessions
+
+  it('adds one, shows it waiting, and Anchor collects then clears it', async () => {
+    await seed([])
+    expect((await add(TODAY, '  Alex\n ')).data).toEqual({ status: 'added', session_date: TODAY })
+    expect((await add(TODAY, 'ALEX')).data.status).toBe('already_waiting')
+    await add('2026-12-07', 'group')
+    expect(await inbox()).toEqual([
+      { session_date: '2026-12-07', label: 'group', added_at: NOW },
+      { session_date: TODAY, label: 'alex', added_at: NOW },
+    ])
+    // an ordinary send leaves them alone; only clearing removes them
+    await share('PUT', '/share', { days: [], sessions: [] })
+    expect((await share('DELETE', '/share/inbox', { sessions: [{ session_date: TODAY, label: 'alex' }] })).status).toBe(200)
+    expect((await tool('get_therapy_status')).data.waiting_for_anchor).toEqual([{ session_date: '2026-12-07', label: 'group' }])
+  })
+
+  it('refuses future, old, impossible and unlabelled ones, and stops at 50', async () => {
+    await seed([])
+    for (const [d, l] of [['2026-12-11', 'alex'], ['2026-11-26', 'alex'], ['2026-02-30', 'alex'], [TODAY, ' '], [TODAY, 'x'.repeat(61)]])
+      expect((await add(d, l)).error).toBe(true)
+    expect(await inbox()).toEqual([])
+    for (let i = 0; i < 50; i++) expect((await add(TODAY, `n${i}`)).error).toBe(false)
+    expect((await add(TODAY, 'one more')).error).toBe(true)
+  })
+
+  it('cannot touch existing sessions, and needs sharing on', async () => {
+    expect((await add(TODAY, 'alex')).error).toBe(true)
+    await seed([], [session(TODAY, { notesComplete: true })])
+    await add(TODAY, 'alex')
+    expect((await tool('get_therapy_status')).data.sessions).toEqual([
+      { session_date: TODAY, notes_complete: true, share_with_claude: null },
+    ])
+  })
+
+  it("keeps Claude's token out of the collecting side, and refuses junk", async () => {
+    await seed([])
+    await add(TODAY, 'alex')
+    expect((await share('GET', '/share/inbox', undefined, READ)).status).toBe(404)
+    expect((await share('DELETE', '/share/inbox', { sessions: [] }, READ)).status).toBe(404)
+    expect((await share('DELETE', '/share/inbox', { sessions: 'all' })).status).toBe(400)
+    expect((await share('DELETE', '/share/inbox', 'x'.repeat(17000))).status).toBe(413)
+    expect(await inbox()).toHaveLength(1)
+  })
+})
+
 describe('auth and limits', () => {
   it('404s without the right token, and neither token opens the other door', async () => {
     await seed([entry(et(TODAY))])
@@ -271,8 +321,9 @@ describe('auth and limits', () => {
 
   it('wipes everything when sharing stops, and stays off', async () => {
     await seed([entry(et(TODAY), { shareWithClaude: 'gone' })], [session(TODAY)])
+    await tool('add_therapy_session', { session_date: TODAY, label: 'alex' })
     expect((await share('DELETE', '/share')).status).toBe(200)
-    for (const t of ['journal_days', 'therapy_sessions', 'share_state'])
+    for (const t of ['journal_days', 'therapy_sessions', 'session_inbox', 'share_state'])
       expect(env.DB.raw.prepare(`SELECT count(*) AS n FROM ${t}`).get()).toEqual({ n: 0 })
     expect((await share('PUT', '/share', { days: [], sessions: [] })).status).toBe(409)
     expect((await tool('get_streak')).error).toBe(true)

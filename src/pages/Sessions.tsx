@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, alive, patch, trackOf } from '../db'
 import { summarizeSession, textHash } from '../ai'
 import { getSetting } from '../settings'
+import CalendarAsk from '../components/CalendarAsk'
 
 export default function Sessions() {
   const [progress, setProgress] = useState<string | null>(null)
@@ -48,6 +49,8 @@ export default function Sessions() {
         ＋ new session note
       </Link>
 
+      <CalendarAsk />
+
       {apiKey && unsummarized.length > 0 && (
         <button
           className="btn-small"
@@ -79,7 +82,7 @@ export default function Sessions() {
             {manyTracks && <span className="feel-search-via">◆ {trackOf(s)}</span>}
           </strong>
           <p className={`preview ${s.summary ? 'full' : ''}`} style={{ margin: '6px 0 0' }}>
-            {s.summary ? `✦ ${s.summary}` : s.notes.replace(/^\s*-\s?/gm, '') || 'no notes'}
+            {s.summary ? `✦ ${s.summary}` : s.notes.replace(/^\s*-\s?/gm, '') || 'no notes yet'}
           </p>
         </Link>
       ))}

@@ -14,6 +14,7 @@ import Markdown from '../components/Markdown'
 import TrackSelect from '../components/TrackSelect'
 import { ShareBlock, ShareLine } from '../components/ShareFields'
 import { useTracks } from '../tracks'
+import { blankFor } from '../inbox'
 import { byRank } from '../order'
 
 /** what a note looks like on disk — autosave compares these, not object identity */
@@ -113,6 +114,12 @@ export default function SessionDetail() {
     if (sessionId) {
       await patch(db.sessions, sessionId, fields)
       return sessionId
+    }
+    const waiting = await blankFor(date, track)
+    if (waiting) {
+      await patch(db.sessions, waiting.id, fields)
+      setSessionId(waiting.id)
+      return waiting.id
     }
     const rec = { ...newRec(), ...fields }
     await db.sessions.add(rec)

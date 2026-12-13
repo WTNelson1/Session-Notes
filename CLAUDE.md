@@ -13,13 +13,14 @@ Vite + React + TypeScript · Dexie (IndexedDB) · vite-plugin-pwa · `@anthropic
 - `src/components/FeelingsWheel.tsx` — family wheel → mind-map nodes → ⌕ search
 - `src/pages/*` — Today (quick-action hub), Journal, Prep (incl. ✦ brain dump), OneSheet (printable session sheet for the therapist; print CSS in index.css), Sessions, Practices, Insights, Settings, Checkin
 - `src/shareProjection.ts` — the allowlist of what Claude's connector may see (pure, no runtime imports); `src/share.ts` sends it
-- `connector/` — the connector itself: Cloudflare Worker + D1, three read-only MCP tools (see its README)
+- `connector/` — the connector itself: Cloudflare Worker + D1, three read tools and one add-only tool (see its README)
+- `src/inbox.ts` — turns calendar sessions Claude added into blank notes; ids are `cal-<date>-<label>` so repeats and deletions stick
 - `docs/` — Helm design language + floating-matrix background briefs (the visual system this app follows)
 
 ## Conventions
 - **Design language is Helm** (see `docs/helm-design-language.md`); Anchor's palette is "harbor at night" (indigo + brass) — deliberately distinct from Helm's green/mint. Mono micro-labels, hairlines, glyphs not icons, lowercase microcopy, inline 2-step confirms, no modals/toasts.
 - Notes go to the Claude API only on explicit user actions (run insight, save/open a session note, tap a summarize button) — never silently in the background. Keep it that way and keep the Settings copy honest about it.
-- The one exception is **share with Claude**: once the user turns it on, the fields in `shareProjection.ts` (journal days, mood, energy, session dates, notes-complete, and lines typed under "for claude") are sent automatically after each change. Never add a body, title, feeling word, takeaway, summary or track to it, never pre-fill a "for claude" line from anything written, and never add logging to `connector/`.
+- The one exception is **share with Claude**: once the user turns it on, the fields in `shareProjection.ts` (journal days, mood, energy, session dates, notes-complete, and lines typed under "for claude") are sent automatically after each change. Never add a body, title, feeling word, takeaway, summary or track to it, never pre-fill a "for claude" line from anything written, and never add logging to `connector/`. Claude's only write is `add_therapy_session` (a date and a label); never give it a way to read, edit or delete notes.
 - AI features layer *derived* views (summary, review) on top of human-authored source; never let AI rewrite the source note.
 - User's about-me context (Settings) is appended to every AI system prompt; prompts must address the user as "you" and never guess pronouns.
 

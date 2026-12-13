@@ -5,7 +5,7 @@
 import { db, TABLES, type BaseRec, type TableName } from './db'
 import { encryptJSON, decryptJSON } from './crypto'
 import { getSetting, setSetting, syncConfigured } from './settings'
-import { pushShare, shareOn } from './share'
+import { shareNow, shareOn } from './share'
 
 const FILE_NAME = 'anchor-data.enc.json'
 const API = 'https://api.github.com'
@@ -175,7 +175,7 @@ let suppress = false
 
 /** syncNow sends Claude's share itself, after merging; without sync set up
  * this device is the whole picture and sends on its own. */
-const syncOrShare = () => (syncConfigured() ? syncNow() : pushShare())
+const syncOrShare = () => (syncConfigured() ? syncNow() : shareNow())
 
 export function scheduleAutoSync(onDone?: () => void) {
   if (suppress || (!syncConfigured() && !shareOn())) return
@@ -228,7 +228,7 @@ export async function syncNow(): Promise<string> {
   // Only ever after a merge: a device that hasn't caught up would otherwise
   // replace the connector's copy with an older one. Outside the merge so edits
   // made while it sends still schedule their own sync.
-  await pushShare()
+  await shareNow()
   return 'synced'
 }
 

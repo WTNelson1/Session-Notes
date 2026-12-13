@@ -68,6 +68,7 @@ export async function buildContext(sinceDays: number | null): Promise<string> {
   const sessions = (await db.sessions.toArray())
     .filter(alive)
     .filter((s) => s.date >= cutoffDate)
+    .filter((s) => s.notes.trim() || s.takeaways.trim()) // blank ones say nothing
     .sort((a, b) => a.date.localeCompare(b.date))
   const moods = (await db.moods.toArray())
     .filter(alive)
