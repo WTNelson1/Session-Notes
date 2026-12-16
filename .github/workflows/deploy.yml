@@ -77,6 +77,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
+      actions: read   # to poll this run's artifact list; see the wait step below
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -97,6 +98,32 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
+
+      # upload-pages-artifact finalizes the artifact in blob storage before the
+      # Actions artifact index lists it, and deploy-pages queries that index
+      # exactly once. On a miss it fails with `No artifacts named "github-pages"
+      # were found` even though the upload step was green and printed the
+      # artifact's id — the live site silently stays on the old version while CI
+      # looks broken. Bounty hit this twice in one day on 2026-12-16, on both
+      # v3 and v5, after eleven clean runs; the action version is not the
+      # variable. Anchor has not hit it yet, which is what Bounty's record also
+      # said the day before. Costs about a second when the index is already warm.
+      - name: Wait for the artifact to be listable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+                  --jq '[.artifacts[] | select(.name=="github-pages")] | length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -ge 1 ]; then
+              echo "github-pages artifact listable after ~$((i*2))s"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::the github-pages artifact never appeared in this run's artifact list"
+          exit 1
+
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
       - name: Check the live app

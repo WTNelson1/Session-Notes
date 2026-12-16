@@ -177,6 +177,8 @@ Claude connects to it as a custom connector named Anchor, on Will's **personal**
 - **A Pages deploy once failed for no reason of ours** (GitHub lost the build). Re-running it worked.
 - **Local AI model**: built and reverted on Nov 3 2026, because it was built before Will said yes. Kept in history at `5603b42`.
 
+- **The Pages deploy can fail at random with `No artifacts named "github-pages" were found`.** `upload-pages-artifact` finalizes the artifact before the Actions index lists it, and `deploy-pages` asks the index once. The upload step is green when this happens and the live site just stays on the old version, so it reads as a broken build and isn't. The "Wait for the artifact to be listable" step in `deploy.yml` polls until it appears — don't remove it. Bumping the action versions does not help; Bounty saw it on both v3 and v5.
+
 ## Open ideas, none agreed
 
 Sync on reconnect and offline fonts. Journals on the sheet: cut at a sentence, leave an entry off, choose which tracks show them. Counting a session as done once it has notes.

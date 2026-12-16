@@ -3,6 +3,16 @@
 Newest first. "Will" means Will decided it or said yes to it; "Claude" means it was Claude's pick and Will hasn't objected, so it's
 easier to revisit. This file is public: no names, no health or care details.
 
+## 2026-12-16: wait for the Pages artifact before deploying
+
+- **`deploy.yml` polls the artifacts API until the build artifact is listable** (Claude). `upload-pages-artifact` finalizes the
+  artifact in blob storage before the Actions index lists it, and `deploy-pages` queries that index once; on a miss the deploy
+  fails while the upload step stays green and the live site quietly keeps serving the previous build.
+- **Done here even though Anchor has never hit it.** Bounty hit it twice in one day after eleven clean runs, on both v3 and v5 of
+  the actions, so the version is not the variable and a clean record is not protection — Anchor runs the same pinned actions
+  against the same GitHub. The step is additive and exits in about a second when the index is already warm.
+- Needed `actions: read` on the `app` job.
+
 ## 2026-12-16: off the laptop
 
 - **A push to `main` deploys the connector too** (Will). Until now only the app did, and the connector went out by hand from one laptop.
