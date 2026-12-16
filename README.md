@@ -11,7 +11,7 @@ A local-first PWA for therapy: session prep you check off, session notes, betwee
 ## Run locally
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -21,6 +21,7 @@ npm run dev
 2. Push this project to it (branch `main`).
 3. In the repo: **Settings → Pages → Source: GitHub Actions.**
 4. The included workflow builds and deploys on every push. Your app will be at `https://<user>.github.io/<repo>/`.
+   Forks deploy only the app. The connector is optional and needs a Cloudflare account: see [CLAUDE.md](CLAUDE.md), "Deploy".
 5. Open that URL on each device → browser menu → **Add to Home Screen / Install**.
 
 ## First-run setup (in the app's Settings screen)
@@ -28,6 +29,8 @@ npm run dev
 - **AI:** paste an Anthropic API key from console.anthropic.com.
 - **Sync:** paste a GitHub token (classic, `gist` scope only) + choose a passphrase → Sync now. On other devices, enter the same token + passphrase + the gist ID.
 - **Mood check-in:** copy the `/checkin` link into an iOS Shortcuts time-of-day automation for a friction-free daily prompt.
+
+How it all works, and why: [CLAUDE.md](CLAUDE.md) and [docs/decisions.md](docs/decisions.md).
 
 ## Stack
 

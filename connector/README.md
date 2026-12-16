@@ -24,12 +24,13 @@ Two secrets, each 32+ characters and different from each other:
 
 ## Run and deploy
 
-```bash
-npm install
-npm test
-npm run deploy
-```
+Where the repo variable `DEPLOY_CONNECTOR` is `true`, a push to `main` deploys this after the tests pass. Migrations are by hand, before that push: `npm run db:remote`.
 
-`npm run deploy` applies migrations, then ships the Worker. For local work put both tokens and `ALLOWED_ORIGINS` in `.dev.vars`, then `npm run dev`.
+```bash
+npm ci
+npm test
+npm run db:local && npm run dev   # needs .dev.vars, see ../.env.example
+npm run deploy                    # by hand: tests, migrations, then the Worker
+```
 
 Logging is off in `wrangler.toml` and must stay off: URLs can carry the token and payloads carry shared lines.

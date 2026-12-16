@@ -1,4 +1,10 @@
-name: Deploy to GitHub Pages
+# Every push to main goes live: tests first, then the connector, then the app. If anything
+# fails, nothing after it is deployed. Database migrations are NOT run here: see CLAUDE.md, "Deploy".
+#
+# The connector part only runs where the repo variable DEPLOY_CONNECTOR is "true", so forks
+# without a connector deploy just the app. This repo's logs are public: never print the
+# connector's address or a token.
+name: Deploy
 
 on:
   push:
@@ -7,29 +13,81 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# one at a time, in order, and never stopped halfway
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
-  build-deploy:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Privacy tests (what the Claude connector can see)
+        run: npm ci && npm run typecheck && npm test
+        working-directory: connector
+
+  connector:
+    needs: test
+    if: vars.DEPLOY_CONNECTOR == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: connector
+      # only this step can see the Cloudflare token. Its normal output includes the address, so it's dropped;
+      # errors still show.
+      - name: Deploy the connector
+        run: npx wrangler deploy > /dev/null
+        working-directory: connector
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CONNECTOR_URL: ${{ secrets.CONNECTOR_URL }} # here so GitHub masks it
+      - name: Check the live connector
+        run: node scripts/check-live.mjs connector
+        env:
+          CONNECTOR_URL: ${{ secrets.CONNECTOR_URL }}
+
+  app:
+    needs: [test, connector]
+    # a skipped connector is fine; a failed one is not
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.connector.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
       - run: npm ci
-      - name: Privacy tests (what the Claude connector can see)
-        run: npm ci && npm run typecheck && npm test
-        working-directory: connector
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
@@ -41,3 +99,7 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Check the live app
+        run: node scripts/check-live.mjs app "$PAGE_URL" --built
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
