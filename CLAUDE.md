@@ -13,7 +13,8 @@ Why each decision was made: [docs/decisions.md](docs/decisions.md). Look: [docs/
 
 ## Before you change anything
 
-- **This repo is public**, and so are its Action logs. No names of therapists or people, no health or care details, no real notes, no tokens,
+- **This repo is public**, and so are its Action logs. It has to be: the app is served by GitHub Pages, which on the free plan needs a public repo.
+  Making it private takes the site down. No names of therapists or people, no health or care details, no real notes, no tokens,
   and not the connector's address: not in code, comments, test data, docs or commit messages. Use made-up names ("alex").
 - **A "could we…?" question is not a go-ahead.** Answer it and wait. Ask the design questions that matter before building something new.
 - **Once Will has asked for a change, ship it**: when build, lint and tests are clean, push to `main` without asking again.

@@ -8,6 +8,7 @@ easier to revisit. This file is public: no names, no health or care details.
 - **A push to `main` deploys the connector too** (Will). Until now only the app did, and the connector went out by hand from one laptop.
 - **Connector first, then the app**, and nothing goes out if tests fail. A new app may need a route the old connector doesn't have. (Claude)
 - **The connector step is off unless a repo variable turns it on.** A friend's fork would get this workflow too, and break without a Cloudflare account. (Claude)
+- **The repo stays public, only because GitHub Pages on the free plan requires it.** Private would take the site down, stop updates to installed copies and end forking. Paying for GitHub or hosting the app elsewhere would change that. (Claude)
 - **Migrations stay manual.** The deploy token can only change the one Worker, and reverting code doesn't undo a migration. (Claude, same as Will's other apps)
 - **The connector's address stays out of the repo and its logs**, because both are public. The docs say where to find it instead. (Claude)
 
